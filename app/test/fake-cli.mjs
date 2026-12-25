@@ -8,6 +8,7 @@ fs.mkdirSync(D, { recursive: true });
 const opt = (n) => { const i = a.indexOf(n); return i < 0 ? null : a[i + 1]; };
 const out = (o) => process.stdout.write(JSON.stringify(o) + '\n'), log = (o) => fs.appendFileSync(path.join(D, 'log'), JSON.stringify({ pid: process.pid, ...o }) + '\n');
 const once = (n) => { try { fs.writeFileSync(path.join(D, 'once-' + n), '', { flag: 'wx' }); return true; } catch { return false; } };
+const first = (n) => { try { fs.writeFileSync(path.join(process.env.FAKE_DIR, 'first-' + n), '', { flag: 'wx' }); return true; } catch { return false; } }; // the first time for either tool
 const known = (id) => fs.existsSync(path.join(D, 's-' + id)), keep = (id) => fs.writeFileSync(path.join(D, 's-' + id), '');
 log({ start: a, env: Object.keys(process.env).filter((k) => /^(OFFICE|CLAUDECODE)/.test(k)), cwd: process.cwd() });
 const answerTo = (m) => {
@@ -27,12 +28,12 @@ const answerTo = (m) => {
 let sid = opt('--resume') || opt('--session-id'), tid = 0, timer = null, waiting = null, turn = null, deaf = false, mute = false;
 const finish = (r) => { clearTimeout(timer); timer = null; const t = turn; turn = null; if (t) codex ? codexEnd(t, r) : claudeEnd(r); };
 function take(text) {
-  log({ text }); keep(sid); deaf = /DEAF/.test(text); mute = /MUTE/.test(text) || (mute && /The user stopped/.test(text));
+  log({ text }); keep(sid); deaf = /DEAF/.test(text); mute = /MUTE/.test(text) || (mute && /^\[Office\]/.test(text));
   if (/DIE/.test(text) && once('die')) return process.exit(1);
   if (/LIMIT/.test(text)) return codex ? finish({ limit: true }) : (out({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected', resetsAt: 1798164600 } }), finish({ limit: true }));
-  const go = () => finish(mute && /The user stopped/.test(text) ? {} : { text: answerTo(text) });
+  const go = () => finish(mute && /^\[Office\]/.test(text) ? {} : { text: answerTo(text) });
   if (/ASK/.test(text)) { waiting = (ok) => { log({ decided: ok }); finish({ text: ok ? 'approved, finished' : 'denied, not done' }); }; codex ? out({ id: 0, method: 'item/commandExecution/requestApproval', params: { kind: 'command', threadId: sid, turnId: turn, itemId: 'x', command: '/bin/zsh -lc "npm install demo"', cwd: process.cwd(), reason: 'needs a package' } }) : out({ type: 'control_request', request_id: 'q1', request: { subtype: 'can_use_tool', tool_name: /LONG/.test(text) ? 'Write' : 'Bash', input: /LONG/.test(text) ? { file_path: '/x/long.txt', content: 'x'.repeat(9000) } : { command: 'npm install demo', description: 'needs a package' } } }); return; }
-  timer = setTimeout(go, /SLOW/.test(text) || (/MUTE/.test(text) && once('mute')) ? 8000 : 150);
+  timer = setTimeout(go, /SLOW/.test(text) || (/(MUTE|WAIT)\d/.test(text) && first(text.match(/(MUTE|WAIT)\d/)[0])) ? 8000 : 150);
 }
 const halt = () => { if (deaf) return; waiting = null; finish({ halted: true }); };
 function codexEnd(t, r) {

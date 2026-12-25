@@ -298,12 +298,15 @@ const done = {
   },
   task(k, j, text, err) {
     const t = task(j.task);
-    if (err && t.stop) { t.stop = false; err = T`You stopped it`; } // stopped without a last word: clear the mark, or trying again would end as stopped too
+    // read both marks once and clear them, whatever the outcome: a mark left behind would act on the next attempt
+    const to = t.handTo, halted = t.stop; t.handTo = null; t.stop = false;
+    if (err && to) { say(k, 'note', T`${t.id} stopped: ${err}`); return passOn(t, k, to, t.reply || ''); }
+    if (err && halted) err = T`You stopped it`;
     if (err) { t.s = 'stuck'; t.err = err; say(k, 'note', T`${t.id} stopped: ${err}`); note('gm', T`${nm(k)} stopped while working on ${t.id} “${t.t}”: ${short(err, 120)}`); return; }
     say(k, k, text);
     t.reply = text; t.endAt = Date.now();
-    if (t.handTo) { const to = t.handTo; t.handTo = null; return passOn(t, k, to, text); }
-    if (t.stop) { t.stop = false; t.s = 'stuck'; t.err = T`You stopped it`; note('gm', T`${t.id} “${t.t}” was stopped`); return; }
+    if (to) return passOn(t, k, to, text);
+    if (halted) { t.s = 'stuck'; t.err = T`You stopped it`; note('gm', T`${t.id} “${t.t}” was stopped`); return; }
     if (t.direct) { t.s = 'done'; note('gm', T`${nm(k)} finished “${t.t}” (${t.id})`, { see: t.id }); S.digest = [...S.digest, `${t.id} "${t.t}" was assigned to ${nameOf(k)} by the user directly, and is done`].slice(-8); return; }
     t.s = 'check'; t.rev = 'gm';
     note('gm', T`${nm(k)} delivered ${t.id} “${t.t}”. The manager is checking it`, { see: t.id });
@@ -548,12 +551,13 @@ const api = {
   async task({ id, action, to, lv }) {
     const t = task(id) || bad(T`Job not found`), k = t.by, on = running[k] && running[k].task === id && running[k].type === 'task';
     const reached = () => desk.busy(k), steer = (m) => { if (!desk.steer(k, m)) bad(T`It has just stopped. Check again in a few seconds.`); };
+    const mark = async (now, m) => { const was = { stop: t.stop, handTo: t.handTo }; Object.assign(t, { stop: false, handTo: null }, now); try { await steer(m); } catch (e) { Object.assign(t, was); throw e; } }; // the last choice counts
     const unqueue = () => { S.queue[k] = (S.queue[k] || []).filter((j) => j.task !== id || j === running[k]); };
     if (action === 'stop') {
-      if (on) { if (!reached()) bad(T`It has just started. Try again in a few seconds.`); t.stop = true; note(k, T`Asking it to stop ${id}`); await steer(`[Office] The user stopped ${id}. Stop now, change no more files, and say in one or two sentences how far you got.`); } else if (t.s === 'todo') { unqueue(); t.s = 'stuck'; t.err = T`You stopped it`; }
+      if (on) { if (!reached()) bad(T`It has just started. Try again in a few seconds.`); note(k, T`Asking it to stop ${id}`); await mark({ stop: true }, `[Office] The user stopped ${id}. Stop now, change no more files, and say in one or two sentences how far you got.`); } else if (t.s === 'todo') { unqueue(); t.s = 'stuck'; t.err = T`You stopped it`; }
     } else if (action === 'hand') {
       staff(to); if (to === k) bad(T`It is already working on this.`);
-      if (on) { if (!reached()) bad(T`It has just started. Try again in a few seconds.`); t.handTo = to; note(k, T`Asking it to stop so ${id} can go to ${nm(to)}`); await steer(`[Office] ${id} is going to ${nameOf(to)}. Stop now, change no more files, and say in a few sentences how far you got, which files there are and what is not done.`); } else if (t.s === 'todo' || t.s === 'stuck') { unqueue(); passOn(t, k, to, t.reply || ''); } else bad(T`This job cannot be handed over right now.`);
+      if (on) { if (!reached()) bad(T`It has just started. Try again in a few seconds.`); note(k, T`Asking it to stop so ${id} can go to ${nm(to)}`); await mark({ handTo: to }, `[Office] ${id} is going to ${nameOf(to)}. Stop now, change no more files, and say in a few sentences how far you got, which files there are and what is not done.`); } else if (t.s === 'todo' || t.s === 'stuck') { unqueue(); passOn(t, k, to, t.reply || ''); } else bad(T`This job cannot be handed over right now.`);
     } else if (action === 'retry') {
       if (t.s !== 'stuck') bad(T`This job is not stuck.`);
       t.err = ''; t.backs = 0;

@@ -168,6 +168,11 @@ srv.kill('SIGTERM'); await wait(700); check('closing the office stops the tools 
 await start(); await until('carries on from where it stopped after a restart', () => T_('T-03').s === 'done' && last('e1').text === 'codex says: carried on and finished', 16000);
 await post('job', { to: 'e2', text: 'SLOW DEAF never stops' }); await until('working', () => cli('claude').some((x) => /DEAF/.test(x.text || ''))); const deafPid = cli('claude').find((x) => /DEAF/.test(x.text || '')).pid;
 await post('task', { id: 'T-04', action: 'stop' }); await until('cuts the line when it will not stop', () => T_('T-04').s === 'stuck' && /^Stopped\./.test(last('e2').text) && v.log.e2.at(-1).by === 'e2'); await wait(300); check('nothing is left after cutting the line', (() => { try { process.kill(deafPid, 0); return false; } catch { return true; } })());
+for (const [who, tool, id] of [['e1', 'codex', 'T-05'], ['e2', 'claude', 'T-06']]) {
+  await post('job', { to: who, text: 'MUTE says nothing when stopped' }); await until('working', () => cli(tool).some((x) => /MUTE/.test(x.text || '')));
+  await post('task', { id, action: 'stop' }); await until(tool + ' stopped without an answer still counts as stopped by the user', () => T_(id).s === 'stuck' && T_(id).err === 'You stopped it');
+  await post('task', { id, action: 'retry' }); await until(tool + ' finishes when tried again after that', () => T_(id).s === 'done' && last(who).text === tool + ' says: finished');
+}
 await post('leave', { id: 'e2' }); await until('removes staff', () => !v.order.includes('e2'));
 await wait(300); srv.kill('SIGTERM'); await wait(600); env.OFFICE_CLI_CODEX = '/missing/codex'; await start();
 await post('say', { room: 'e1', text: 'hey' }); await until('says when it is not installed', () => /Command “codex” not found\. Install it and sign in first/.test(last('e1').text));

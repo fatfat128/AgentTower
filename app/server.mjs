@@ -298,6 +298,7 @@ const done = {
   },
   task(k, j, text, err) {
     const t = task(j.task);
+    if (err && t.stop) { t.stop = false; err = T`You stopped it`; } // stopped without a last word: clear the mark, or trying again would end as stopped too
     if (err) { t.s = 'stuck'; t.err = err; say(k, 'note', T`${t.id} stopped: ${err}`); note('gm', T`${nm(k)} stopped while working on ${t.id} “${t.t}”: ${short(err, 120)}`); return; }
     say(k, k, text);
     t.reply = text; t.endAt = Date.now();

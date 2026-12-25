@@ -1,0 +1,7 @@
+# Your conversations, minutes, settings and output stay on your computer.
+/data/
+/work/
+/app/my-ai.json
+.env*
+.DS_Store
+node_modules/

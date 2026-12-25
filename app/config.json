@@ -1,0 +1,10 @@
+{
+  "scan": true,
+  "ai": {
+    "codex": { "label": "Codex", "good": "Uses your own OpenAI API key", "via": "direct", "tool": "codex", "cmd": "codex", "apiOnly": true },
+    "claude": { "label": "Claude", "good": "Uses your own Anthropic API key", "via": "direct", "tool": "claude", "cmd": "claude", "needs": "ANTHROPIC_API_KEY" }
+  },
+  "staff": {},
+  "maxWorkers": 3,
+  "maxAuto": 6
+}

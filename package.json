@@ -1,0 +1,10 @@
+{
+  "name": "agenttower",
+  "version": "1.0.0",
+  "description": "An office building for your AI agents, in a web page that runs on your own Mac.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node app/building.mjs", "test": "node app/test/run.mjs" }
+}

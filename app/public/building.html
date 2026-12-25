@@ -1,0 +1,858 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentTower</title>
+<link rel="icon" type="image/png" href="/bots.png">
+<style>
+*{box-sizing:border-box;min-width:0}
+:root{--pine:#115747;--ink:#172f2b;--muted:#50655f;--line:#d9e2db;--paper:#fffefa;--wash:#eef4ef;--red:#bd341f;--warn:#872e14;--gold:#ffdb75;--pad:clamp(16px,1.65vw,28px)}
+body{margin:0;color:var(--ink);font:16px/1.5 "PingFang TC",system-ui,sans-serif;background:#eff3ee;overflow-wrap:anywhere}
+button,textarea,input,select{font:inherit;color:inherit}
+button,a,summary,select{cursor:pointer;touch-action:manipulation}
+a{color:var(--pine);font-weight:650}
+button,.btn{display:inline-flex;justify-content:center;align-items:center;gap:7px;min-height:44px;padding:8px 14px;background:var(--paper);font-weight:650;text-decoration:none;border:1px solid #bdcdc4;border-radius:12px;text-align:center}
+button{border-color:transparent}
+.primary,.urgent{background:var(--pine);color:white}
+.urgent{background:var(--red)}
+.soft{background:var(--wash);color:var(--pine)}
+.plain{background:transparent;padding:6px;color:var(--pine)}
+.danger{color:var(--red);background:#fceae4}
+[aria-disabled=true],:disabled{opacity:.68;cursor:default}
+:focus-visible{outline:3px solid #005bbc;outline-offset:2px;box-shadow:0 0 0 3px #fff}
+@media(hover:hover){:is(button,.btn):not([aria-disabled=true]):hover{filter:brightness(.94)}}
+.icon{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{line-height:1.3}
+h2{font-size:22px}h3{font-size:18px}
+.muted,small{color:var(--muted);font-size:14px}
+.ellipsis{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.stack{display:flex;flex-direction:column;gap:14px}
+.stack>*{flex-shrink:0}
+.split{justify-content:space-between}
+.notice{font-size:15px;padding:10px 14px;border-radius:12px;background:#ffe9e2;color:#882512}
+.notice a,.notice button{min-height:44px;display:inline-flex;align-items:center}
+.bot{position:relative;display:block;flex:none;width:40px;aspect-ratio:270/310}
+.bot>i{position:absolute;inset:0;background-image:url(/bots.png);background-size:800% 600%;background-repeat:no-repeat}
+.shell{height:100vh;height:100dvh;display:flex;flex-direction:column}
+.bar{flex:none;display:flex;align-items:center;gap:14px;padding:14px 2.1%;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+.brand{display:flex;align-items:center;gap:12px;font-size:24px;letter-spacing:-.4px;white-space:nowrap}
+.logo{width:38px;height:38px;padding:6px;background:var(--pine);border-radius:11px;fill:#fff6da;flex:none}
+nav{display:flex;align-items:center;gap:4px;margin-right:auto}
+nav:before{content:"";background:var(--line);width:1px;height:30px;margin:0 20px}
+nav button{position:relative;background:none;color:var(--muted);white-space:nowrap;gap:10px;font-size:17px}
+nav button[aria-pressed=true]{color:var(--pine);background:#e5f1ea}
+nav button[data-level=full]::after,nav button[data-level=low]::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--red);position:absolute;top:6px;right:4px}
+nav button[data-level=low]::after{background:#b76900}
+.bar .add{border-color:#b1c8bd;color:var(--pine);white-space:nowrap}
+.bar .urgent{white-space:nowrap}
+.alarm:not(:empty){flex:none;background:#fff0e8;color:#862715;font-weight:600;padding:8px 4%;text-align:center;max-height:18dvh;overflow:auto;border-bottom:1px solid #efd2bd;z-index:10}
+.workbench{display:grid;grid-template-columns:minmax(0,1fr) clamp(390px,33.333%,535px);flex:1;min-height:0;position:relative}
+main,.side{overflow:auto;overscroll-behavior:contain}
+main{container-type:inline-size}
+main[data-page=tower]{background:#e2ecf3 url(/tower-hills.jpg) center/100% 100% no-repeat}
+.dock,.dismiss,.shade,.mobile{display:none}
+.lang{position:relative;display:flex;align-items:center;gap:6px;min-height:44px;color:var(--pine);flex:none}
+.lang .icon{position:absolute;left:10px;pointer-events:none}
+.lang select{appearance:none;border:1px solid #b1c8bd;border-radius:12px;background:var(--paper);min-height:44px;padding:8px 12px 8px 36px;font-weight:650;color:inherit}
+.tight{gap:5px}
+.banner{width:100%;border:0;border-radius:0;border-bottom:1px solid var(--line);justify-content:space-between;text-align:left;padding:12px 22px;background:var(--wash);min-height:48px;font-weight:700;display:flex;align-items:center;gap:10px}
+.banner span{overflow-wrap:anywhere}
+.banner[data-hot=true]{background:#fff3d1;color:#6b4200}
+html[lang=en] .sign strong{font-size:16px;overflow-wrap:break-word}
+html[lang=en] .sign{padding-inline:11px}
+html[lang=en] .signline{gap:7px}
+.line{justify-content:flex-start;text-align:left;font-weight:400;width:100%}
+.line .stack{gap:3px;flex:auto}
+.line .end{flex:none;text-align:right;align-items:flex-end;max-width:38%}
+.line[aria-pressed=true]{border:2px solid var(--pine);background:var(--wash)}
+.rows{gap:10px}
+.card.gold{background:#fff3d1;border-color:#ecd9a0}
+article.meeting{gap:22px}
+.said{background:var(--wash)}
+.quote{border-left:3px solid var(--line);padding-left:12px;color:var(--muted)}
+.meeting small.row{font-size:15px}
+.live section+section{border-top:1px solid #cfdcd3;padding-top:12px}
+.live .stack{padding-bottom:10px}
+.live .row{flex-wrap:nowrap}
+.live a,.live .plain{min-height:44px;display:inline-flex;align-items:center}
+.live .plain{align-self:flex-start;padding:0;font-size:14px}
+.hello button{align-self:flex-start}
+.plan{border:2px solid var(--pine);border-radius:17px;padding:15px;background:white;box-shadow:0 3px 14px #11574714}
+.plan strong{font-size:18px;line-height:1.35}
+.plan .actions button{flex:1;min-height:48px}
+
+/* All five scenes use the same pillar lines. Roof and entrance project beyond them. */
+.site{min-height:100%;display:flex;flex-direction:column;justify-content:flex-end;padding:12px 0 2.5cqw;--rise:clamp(140px,16cqw,202px)}
+.tower{width:74%;margin-left:15%;position:relative;filter:drop-shadow(0 9px 12px #46270733)}
+.level{position:relative;height:var(--rise);isolation:isolate}
+.roof{height:clamp(220px,27cqw,355px)}
+.lobby{height:clamp(176px,22cqw,290px)}
+.scene,.front{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;user-select:none}
+:is(.roof,.lobby) :is(.scene,.front){left:-1.1834%;width:102.5642%}
+.floor .scene{background-color:#c59669}
+.floor :is(.scene,.front){background-image:var(--wide);background-size:100% 100%;background-repeat:no-repeat}
+.floor[data-on=true]::after{content:"";position:absolute;inset:1% 7.4% 1% 5.3%;z-index:3;border:3px solid var(--gold);box-shadow:0 0 8px #8c531a55;border-radius:8px;pointer-events:none}
+.front{z-index:2}
+.actor{position:absolute;transform:translate(-48.15%,-100%);z-index:1;left:var(--x);top:var(--y);width:var(--w);pointer-events:none}
+.actor .bot{width:100%;filter:drop-shadow(0 2px 2px #41281842)}
+.worker{width:min(12.6%,calc(var(--rise) * .53));top:var(--monitor)}
+.foreman{width:min(10%,calc(var(--rise) * .44));top:74%;left:86%;z-index:3}
+.concierge{top:54%;left:25.6%;width:min(13%,10cqw)}
+.actor.aide{left:89%;top:86%;width:min(9.5%,calc(var(--rise) * .42));z-index:3}
+.aide .tag{max-width:none;flex:none}
+.place.aide{left:89%;width:26%;height:72%;bottom:1%}
+.sign{position:absolute;z-index:5;left:-17%;top:50%;transform:translateY(-50%);width:27%;min-width:158px;display:flex;flex-direction:column;align-items:stretch;text-align:left;gap:5px;border:none;border-radius:16px;background:#fffef9;box-shadow:0 4px 13px #3a301f30;padding:13px 14px}
+.signline{display:flex;align-items:center;gap:9px}
+.number{background:#e6efe8;color:var(--pine);border-radius:8px;padding:3px 7px;line-height:1.35;font-weight:800;font-size:16px;flex:none}
+.sign strong{font-size:clamp(17px,2cqw,21px);line-height:1.3;flex:auto}
+.sign .icon{width:16px}
+.desc{font-size:14px;font-weight:500;color:var(--muted)}
+.sign[aria-pressed=true]{color:#fff;background:var(--pine);box-shadow:0 4px 12px #3332,0 0 0 1px #ffffff7a}
+.sign[aria-pressed=true] .number{color:#fff2be;background:#367561}
+.sign[aria-pressed=true] .desc{color:#e5f6eb}
+.signnote{display:flex;align-items:center;gap:5px;font-size:14px;line-height:1.4}
+.signnote .waiting{background:var(--red);color:white;padding:2px 6px;border-radius:7px;white-space:nowrap}
+.signnote .extra{flex:auto;white-space:nowrap}
+.signnote .stopped{font-weight:750;color:#932712;background:#fff0e9;padding:1px 5px;border-radius:6px}
+.floor[data-off=true] :is(.scene,.actor,.front){filter:saturate(.45)}
+.signnote:empty{display:none}
+.roof .sign{top:68%}
+.lobby .sign{top:40%}
+.sign[data-level=full] .desc{color:var(--red);font-weight:750}
+.sign[data-level=low] .desc{color:#864700;font-weight:750}
+.open-room{position:absolute;inset:0;width:100%;background:none;z-index:3;border:0}
+.place{background:none;border:0;position:absolute;left:var(--x);bottom:3%;transform:translateX(-50%);height:93%;width:24%;padding:0 2px;align-items:flex-end;z-index:4}
+.tag{font-size:clamp(12px,1.6cqw,16px);display:flex;align-items:center;gap:5px;padding:5px 10px;background:white;color:var(--ink);border-radius:20px;box-shadow:0 2px 6px #33241255;max-width:100%;line-height:1.33;white-space:nowrap;margin-bottom:5%}
+.dot{width:7px;height:7px;background:var(--dot);border-radius:50%;flex:none}
+.tag b{flex:none;color:var(--ink-st)}
+.tag[data-hot=true]{background:var(--red);color:#fff;box-shadow:0 0 0 1px #ffe7ce,0 2px 6px #76241166}
+.tag[data-hot=true] b{color:inherit}
+.tag[data-hot=true] .dot{background:white}
+.place.manager{left:86%;width:11%}
+.manager .tag{font-size:12px;padding:4px;gap:3px}
+.manager .tag b,.manager .tag[data-hot=true] .emp{display:none}
+.manager .tag[data-hot=true] b{display:block}
+.place:focus-visible .tag,.place:hover .tag{box-shadow:0 0 0 2px var(--gold),0 3px 10px #30241155}
+.quota-strip{display:flex;position:absolute;bottom:4%;left:13%;right:0;z-index:4;padding:10px 14px;background:#fffef9;gap:0;border-radius:16px;box-shadow:0 3px 12px #3a301f33;text-align:left}
+.chip{flex:1;display:grid;gap:3px;padding:0 12px}
+.chip+.chip{border-left:1px solid var(--line)}
+.chip small{font-weight:500}
+.chip[data-level=full] small{color:var(--red);font-weight:700}
+.chip[data-level=low] small{color:#844700;font-weight:700}
+.jump{position:sticky;z-index:6;top:10px;height:0;display:flex;justify-content:flex-end;padding-right:10px}
+.jump details{width:92px;position:relative;height:44px;color:var(--pine)}
+.jump summary{height:44px;border-radius:12px;background:var(--paper);padding:0 12px;box-shadow:0 3px 10px #18241224}
+.jump .stack{position:absolute;right:0;top:50px;gap:3px;width:min(268px,80cqw);max-height:52dvh;overflow:auto;overscroll-behavior:contain;background:var(--paper);padding:6px;border-radius:14px;box-shadow:0 6px 22px #152a2440}
+.jump button{justify-content:flex-start;text-align:left}
+.jump button:hover{background:var(--wash)}
+.empty-site{align-self:center;margin:auto 0 18px;padding:16px 22px;background:var(--paper);box-shadow:0 3px 12px #45260f22;border-radius:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;max-width:92%}
+
+/* Narrow tower, including a small desktop window */
+@container (max-width:680px){
+  .tower{width:94%;margin-left:3%}
+  .site{--rise:clamp(120px,30.8cqw,193px);padding:6px 0 8px}
+  .roof{height:clamp(164px,43cqw,270px)}
+  .lobby{height:clamp(114px,29.5cqw,205px)}
+  .level .sign{left:-1%;top:-4px;transform:none;flex-direction:row;align-items:center;gap:7px;max-width:102%;width:max-content;min-width:0;padding:5px 10px;border-radius:11px}
+  .sign strong{font-size:16px}
+  .floor .sign{top:-6px;background:transparent;box-shadow:none}
+  .floor .sign::before{content:"";position:absolute;inset:5px 0;z-index:-1;background:#fffef9;border-radius:10px;box-shadow:0 2px 7px #39281742}
+  .floor .sign[aria-pressed=true]::before{background:var(--pine)}
+  .floor .sign:focus-visible{outline-offset:-4px}
+  .signline{gap:6px;flex-shrink:0;max-width:62cqw}
+  .level:not(.floor) .signline{max-width:none}
+  .number{font-size:14px;padding:2px 4px}
+  .signline .icon{width:13px}
+  .desc{flex:auto}
+  .signnote{flex:none;max-width:50%;gap:4px}
+  .stopped{white-space:nowrap}
+  .signnote .extra{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sign:has(.signnote:not(:empty)) .desc{display:none}
+  .sign:has(.signnote:not(:empty)) .signline{max-width:none;flex-shrink:1}
+  .sign:has(.signnote:not(:empty)) .signnote{max-width:160px}
+  .level.roof .sign{top:16%}
+  .roof.crowded .sign{top:4%}
+  .level.lobby .sign{top:auto;bottom:4%;width:102%}
+  .lobby .desc{padding-right:2px;text-align:right}
+  .quota-strip{display:none}
+  .floor :is(.scene,.front){background-image:var(--narrow)}
+  .floor[data-on=true]::after{inset:0 1.5%}
+  .worker{width:calc(var(--rise) * .30);top:var(--mobile-monitor)}
+  .foreman{left:7.6%;top:74%;width:calc(var(--rise) * .33)}
+  .place,.place.manager{height:calc(100% - 42px);bottom:0;left:var(--tap);width:25%}
+  .place.manager{left:7%;width:15%}
+  .tag,.manager .tag{font-size:12px;gap:3px;padding:5px 6px;border-radius:10px;margin-bottom:5px}
+  .manager .tag{padding:5px 4px}
+  .tag .dot{width:5px;height:5px}
+  .manager .dot{display:none}
+  .place.aide{left:auto;right:3px;width:34%;transform:none;justify-content:flex-end}
+  html[lang=en] .tag:not([data-hot=true]) b{display:none}
+  html[lang=en] .aide .tag b{display:block}
+  html[lang=en] .manager .tag{font-size:11px;padding:5px 3px}
+  html[lang=en] .place.manager{left:8%;width:18%;padding:0}
+  .concierge{width:13%;top:55%}
+  .jump{position:relative;top:0;height:46px;padding:2px 12px}
+  .site:has(.empty-site){justify-content:center}
+  .jump details{width:100%}
+  .jump .stack{width:100%}
+}
+@container (max-width:410px){
+  .tag{padding-inline:4px}
+  .tag[data-hot=true] .dot{display:none}
+  .level .sign{padding-inline:7px}
+}
+@container (min-width:681px) and (max-width:820px){
+  .sign{padding:10px;left:-18%}
+  .signnote{gap:2px}
+  .signnote .waiting{padding-inline:4px}
+  .manager .dot{display:none}
+  .tag{padding-inline:7px}
+  .quota-strip{left:9%;padding-inline:5px}
+  .chip{padding-inline:7px}
+}
+.content{padding:clamp(16px,3cqw,32px);gap:20px}
+.board,.reports{display:grid;gap:14px;align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,238px),1fr))}
+@container (min-width:880px){.board{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.column{background:#e2eae3;padding:12px;border-radius:16px}
+.card{padding:16px;background:var(--paper);border-radius:15px;border:1px solid var(--line);gap:10px}
+a.card{text-decoration:none;color:inherit;font-weight:400}
+a.card:hover{border-color:var(--pine)}
+.memo{white-space:pre-wrap;overflow-wrap:anywhere}
+.meeting{background:var(--paper);border-radius:16px;padding:20px}
+.meeting .reports .card{border:0}
+.hr-hero{height:clamp(170px,25cqw,320px);position:relative;isolation:isolate;display:flex;align-items:flex-start;justify-content:center;gap:6px;padding-left:4%;background:#eed4b4}
+.hr-hero .actor{left:61%;top:65%;width:min(15%,calc(clamp(170px,25cqw,320px) * .48))}
+.hr-hero .plain,.hr-hero h2,.hr-hero .count{position:relative;z-index:3}
+.hr-hero h2{font-size:clamp(27px,4cqw,42px)}
+.hr-hero .plain{padding-left:0}
+.hr-hero .count{font-size:15px;max-width:40%}
+.hr-hero .count b{color:#982710}
+.account{padding:clamp(16px,2.55cqw,28px);gap:20px;display:grid;grid-template-columns:17% 1fr 32%;align-items:center;box-shadow:0 3px 8px #17322006}
+.account[data-level=full]{background:#fff8f4;border:2px solid #db5436}
+.account[data-level=low]{border:2px solid #d48b13}
+.account h3{font-size:21px}
+.tabs{display:flex;gap:6px;padding:5px;background:#dde7e1;border-radius:14px;align-self:flex-start}
+.tabs button{border:0;background:transparent;color:var(--pine)}
+.tabs button[aria-pressed=true]{background:var(--paper);box-shadow:0 1px 4px #17322022}
+.ais{padding:0 18px}
+.ai{display:grid;grid-template-columns:1fr auto;gap:8px 14px;align-items:center;padding:14px 0}
+.ai+.ai{border-top:1px solid var(--line)}
+.ai>:not(.who,.switch){grid-column:1/-1}
+.ai .who b{display:block;font-size:18px}
+.ai[data-off=true] .who{opacity:.6}
+.ai .notice .row{margin-top:8px}
+.switch{border:0;background:transparent;padding:6px 0;gap:10px}
+.switch i{flex:none;width:48px;height:28px;border-radius:14px;background:#8a968f;position:relative}
+.switch i::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:white}
+.switch[aria-checked=true] i{background:var(--pine)}
+.switch[aria-checked=true] i::after{left:23px}
+.split [role=status]:empty{position:absolute}
+.adds{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:14px}
+.how{font-size:15px;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.how a{min-height:44px;display:inline-flex;align-items:center;gap:6px;font-weight:650;color:var(--pine)}
+.how code{background:var(--wash);border-radius:6px;padding:3px 7px;overflow-wrap:anywhere;font-size:14px}
+.how .plain{font-size:14px;text-decoration:underline}
+.cmd{display:flex;align-items:center;gap:8px;max-width:100%}
+.cmd .plain{flex:none}
+.badge{font-weight:700;align-self:flex-start;font-size:14px;border-radius:9px;padding:5px 10px}
+.meter{height:10px;background:#e1e9e4;border-radius:10px;overflow:hidden}
+.meter span{display:block;height:100%;border-radius:inherit}
+.limit{gap:7px}
+.limit+.limit{margin-top:10px}
+.limit small{gap:6px}
+.limit .icon{width:16px}
+.people{border-left:1px solid var(--line);padding-left:18px;font-size:15px}
+.people .row{gap:5px 10px}
+.people .bot{width:27px}
+.mate{display:flex;align-items:center;gap:5px}
+@container(max-width:780px){
+  .account{grid-template-columns:1fr;gap:16px}
+  .account .identity{flex-direction:row;justify-content:space-between;align-items:center;flex-wrap:wrap}
+  .people{border:0;border-top:1px solid var(--line);padding:14px 0 0;gap:8px}
+  .hr-hero:after{content:"";position:absolute;inset:0 52% 0 0;background:linear-gradient(90deg,#ffeed2ba,#ffeed289 85%,transparent);z-index:2}
+  .hr-hero .count{font-size:14px}
+}
+.side{background:var(--paper);border-left:1px solid var(--line);display:flex;flex-direction:column}
+.side>*{flex-shrink:0}
+.panelhead{padding:18px var(--pad);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.panelhead .bot{width:57px}
+.panelhead .heading{flex:1 1 165px}
+.panelhead .heading h2{font-size:20px}
+.panelhead .heading .muted{max-height:70px;overflow:auto}
+.tools{display:flex;gap:8px;flex:1 0 auto}
+.tools>*{flex:auto;font-size:15px;padding:8px 11px}
+.inset{padding:var(--pad)}
+label,legend{font-weight:650;font-size:15px}
+input,textarea{color:var(--ink);background:white;width:100%;border:1px solid #80998d;border-radius:11px;padding:10px 12px;min-height:46px;font-size:16px;display:block;resize:vertical}
+label input,label textarea{margin-top:5px;font-weight:400}
+fieldset{border:none;margin:0;padding:0}
+legend{margin-bottom:8px}
+.where{overflow-wrap:anywhere}
+.find .stack{gap:2px;text-align:left;min-width:0}
+.find[aria-disabled=true]{opacity:.62;cursor:default}
+.tick{display:flex;align-items:center;gap:10px;text-align:left;font-weight:600}
+.tick i{flex:none;width:22px;height:22px;border:2px solid var(--pine);border-radius:6px;background:white}
+.tick[aria-checked=true] i{background:var(--pine)}
+.tick[aria-checked=true] i::after{content:'';display:block;width:6px;height:11px;margin:1px auto 0;border:solid white;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+.choices button{background:white;color:var(--pine);border:1px solid var(--pine);font-size:15px}
+.choices button[aria-pressed=true]{background:var(--pine);color:white}
+.form-actions{border-top:1px solid var(--line);padding-top:16px}
+.form-actions .primary{flex:auto}
+.roster{background:var(--wash);padding:4px var(--pad);font-size:14px}
+summary{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:650;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary .icon{margin-left:auto}
+details[open] summary .icon{transform:rotate(90deg)}
+.person{display:grid;grid-template-columns:30px minmax(58px,24%) 1fr auto;align-items:center;gap:8px;font-size:14px;min-height:44px}
+.person .bot{width:29px}
+.person button{font-size:14px;padding-inline:7px}
+.person .job{color:var(--muted)}
+.directory h3 a{min-height:44px;display:flex;align-items:center;justify-content:space-between}
+.directory section+section{border-top:1px solid var(--line);padding-top:14px}
+.project{padding:0 var(--pad);background:#f6f7ef;font-size:14px}
+.side>.notice{margin:12px var(--pad) 0}
+.messages{flex:1 0 162px;overflow-y:auto;padding:20px var(--pad);gap:16px}
+.me{max-width:88%;align-self:flex-end;border-radius:18px 18px 4px 18px;padding:12px 16px;background:var(--pine);color:white}
+.them{display:flex;gap:10px;align-items:flex-start;max-width:96%}
+.them .memo{padding:12px 15px;background:var(--wash);border-radius:5px 17px 17px 17px}
+.thinking{color:var(--pine);font-size:14px}
+.note{text-align:center}
+.note a{display:inline-flex;align-items:center;min-height:44px}
+.approval{margin:12px var(--pad) 16px;border:1px solid #e89c87;border-top:4px solid var(--red);padding:15px;border-radius:17px;box-shadow:0 3px 14px #4924150c;gap:10px;background:white}
+.approval .identity{display:flex;align-items:center;gap:10px}
+.approval .identity strong{flex:1}
+.approval .badge{align-self:center;background:var(--red);color:white;flex:none}
+.approval .change{padding:0 9px;min-width:44px}
+.approval .request{overflow:auto;max-height:clamp(132px,23dvh,300px);border-radius:9px;background:#f4f5ef;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;user-select:text}
+.approval .review{margin:0;font-size:14px;color:#912a1b}
+.approval .review:empty{display:none}
+.approval .actions button{flex:1;min-height:48px}
+.compose{display:flex;align-items:flex-end;gap:10px;padding:14px var(--pad) 18px;border-top:1px solid var(--line)}
+.compose button{flex:none}
+.compose textarea{border-color:#abbeb4;max-height:36dvh}
+.sr-only{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+
+.roof .sign strong{white-space:nowrap}
+@media(min-width:1020px){.brand,.bar .add,.bar .urgent{flex:none}}
+@media(max-width:1480px){
+  html[lang=en] nav button{font-size:16px;gap:7px;padding-inline:10px}
+  html[lang=en] nav:before{margin:0 10px}
+}
+@media(max-width:1340px){
+  html[lang=en] .bar{gap:9px}
+  html[lang=en] nav button{font-size:15px;gap:5px;padding-inline:7px}
+  html[lang=en] nav:before{display:none}
+  html[lang=en] .sign strong{font-size:15px}
+  html[lang=en] .signline{gap:5px}
+  html[lang=en] .signline .icon{width:14px}
+}
+@media(max-width:1120px){
+  .bar{gap:8px;padding:10px 16px}
+  .brand{gap:8px;font-size:21px}
+  nav button{padding:8px 10px;font-size:16px;gap:6px}
+  nav:before{margin:0 10px}
+}
+@media(min-width:1020px) and (max-width:1250px){
+  .bar nav .icon{display:none}
+  .bar nav button,html[lang=en] .bar nav button{padding-inline:7px;font-size:15px}
+  .bar nav:before{display:none}
+  .sign strong,html[lang=en] .sign strong{font-size:14px}
+  .signline{gap:5px}
+}
+@media(max-width:1019px){
+  .bar{padding:9px 12px;gap:8px}
+  .brand{font-size:20px;gap:6px;margin-right:auto}
+  .logo{width:31px;height:31px;padding:5px;border-radius:8px}
+  .bar .add,.bar .urgent{padding:6px 10px;font-size:15px;gap:3px}
+  .lang select{width:44px;padding:0;color:transparent;font-size:16px}
+  .lang select option{color:var(--ink)}
+  .lang .icon{left:12px}
+  html[lang=en] nav button{font-size:13px}
+  .desktop,nav:before{display:none}
+  .mobile{display:inline}
+  nav{position:fixed;bottom:0;left:0;right:0;margin:0;padding:5px 8px calc(5px + env(safe-area-inset-bottom));background:var(--paper);border-top:1px solid var(--line)}
+  nav button{flex:1;gap:3px;flex-direction:column;font-size:14px;padding:5px 2px;height:55px}
+  nav button[data-level]::after{right:calc(50% - 20px);top:2px}
+  .workbench{display:flex;flex-direction:column;padding-bottom:calc(66px + env(safe-area-inset-bottom))}
+  main{flex:1}
+  .dock{display:flex;border-radius:0;border:0;border-top:1px solid var(--line);padding:6px 12px;justify-content:flex-start;gap:8px;min-height:58px;flex:none}
+  .dock .bot{width:38px}
+  .dock .primary{display:flex;align-items:center;gap:6px;margin-left:auto;flex:none;font-size:15px;font-weight:650;padding:9px 12px;border-radius:12px}
+  .side{display:none;border:0;position:absolute;bottom:0;left:0;right:0;z-index:9;border-radius:22px 22px 0 0;max-height:100%;height:92%;padding-bottom:env(safe-area-inset-bottom)}
+  [data-sheet=true] .side{display:flex}
+  .dismiss{display:flex;padding:0 8px;min-width:44px;flex:none}
+  [data-sheet=true] .shade{display:block;position:fixed;inset:0;background:#0b201e7d;z-index:8}
+  .panelhead{padding:12px 14px;gap:8px;position:sticky;top:0;background:var(--paper);z-index:2}
+  .panelhead .bot{width:42px}
+  .panelhead .heading{flex:1 1 145px}
+  .panelhead .heading h2{font-size:18px}
+  .panelhead .heading .muted{max-height:42px}
+  .tools{order:5}
+  .messages{padding-block:12px;flex-basis:120px}
+  .approval{padding:12px;scroll-margin-top:155px}
+  .compose{padding:10px 14px}
+  .side .panelhead:has(.tools){position:static}
+}
+@media(max-width:415px){
+  .bar .urgent .icon,.dock .primary .icon:first-child{display:none}
+  .bar .urgent,.bar .add{font-size:14px;padding-inline:7px}
+  .bar .urgent{white-space:normal}
+  .panelhead .heading{flex-basis:140px}
+}
+@media(max-width:370px){
+  .brand{font-size:18px}
+  .logo{width:26px;height:26px}
+  .bar{gap:5px;padding-inline:8px}
+  .bar .add{padding-inline:5px}
+  .bar .add .icon{width:15px}
+}
+@media(max-height:550px){.side .panelhead{position:static}}
+@media(prefers-reduced-motion:no-preference){
+  @media(max-width:1019px){[data-sheet=true] .side{animation:rise .17s ease-out}}
+  @keyframes rise{from{transform:translateY(24px);opacity:.88}to{transform:translateY(0);opacity:1}}
+  .tag{transition:box-shadow .15s}
+}
+</style>
+</head>
+<body>
+<div id="root"><p class="inset" role="status">Connecting to the building…</p></div>
+<template id="page">
+<div class="shell" data-sheet="{{ sheet }}" on:keydown="{{ onShellKey }}">
+  <header class="bar">
+    <h1 class="brand"><svg class="logo" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 21V7h5v14zm7 0V3h6v18zm8 0V7h5v14z"/><path fill="none" stroke="#115747" d="M3 11h3m-3 4h3m4-8h4m-4 4h4m-4 4h4m4-4h3m-3 4h3"/></svg>AgentTower</h1>
+    <nav aria-label="Views">
+      <sc-for list="{{ views }}" as="t"><button type="button" on:click="{{ t.go }}" aria-pressed="{{ t.on }}" data-level="{{ t.level }}" aria-label="{{ t.a11y }}"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="{{ t.icon }}"/></svg>{{ t.label }}</button></sc-for>
+    </nav>
+    <label class="lang" title="Language"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2c-7 6-7 14 0 20 7-6 7-14 0-20"/></svg><select aria-label="Language" value="{{ lang }}" on:change="{{ onLang }}"><option value="en">English</option><option value="zh-Hant">繁體中文</option><option value="zh-Hans">简体中文</option></select></label>
+    <button class="add" on:click="{{ add }}" aria-disabled="{{ full }}" aria-pressed="{{ adding }}"><sc-if value="{{ canAdd }}"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg></sc-if><span class="desktop">{{ addText }}</span><span class="mobile">{{ addShort }}</span></button>
+    <sc-if value="{{ waitText }}"><button class="urgent" on:click="{{ goWait }}"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 4H5v17h14V4h-3M9 2h6v4H9zM9 11h6m-6 5h4"/></svg>{{ waitText }}<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></sc-if>
+  </header>
+  <div class="alarm" role="alert">{{ alarm }}</div>
+  <div class="workbench">
+    <main data-page="{{ view }}" ref="{{ mainRef }}">
+      <sc-if value="{{ vTower }}">
+        <sc-if value="{{ jump }}">
+          <div class="jump">
+            <details>
+              <summary>Go to floor <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></summary>
+              <div class="stack">
+                <sc-for list="{{ jump.items }}" as="item">
+                  <button on:click="{{ item.go }}">{{ item.label }}</button>
+                </sc-for>
+              </div>
+            </details>
+          </div>
+        </sc-if>
+        <div class="site">
+          <sc-if value="{{ empty }}">
+            <div class="empty-site"><strong>Open your first department</strong><button class="primary" on:click="{{ add }}"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg>Add department</button></div>
+          </sc-if>
+          <div class="tower">
+            <section class="level roof {{ top.density }}" aria-label="Top floor: Boardroom">
+              <img class="scene" src="/tower-roof.png" alt="">
+              <sc-for list="{{ top.seats }}" as="seat">
+                <span class="actor" style="--x:{{ seat.x }};--y:{{ seat.y }};--w:{{ seat.w }}" role="img" aria-label="{{ seat.name }} manager"><span aria-hidden="true" class="bot"><i style="background-position: {{ seat.l0 }}"></i><i style="background-position: {{ seat.l1 }}"></i><i style="background-position: {{ seat.l2 }}"></i><i style="background-position: {{ seat.l3 }}"></i><i style="background-position: {{ seat.l4 }}"></i></span></span>
+              </sc-for>
+              <sc-if value="{{ top.aide }}"><span class="actor aide"><span aria-hidden="true" class="bot"><i style="background-position: {{ top.aide.l0 }}"></i><i style="background-position: {{ top.aide.l1 }}"></i><i style="background-position: {{ top.aide.l2 }}"></i><i style="background-position: {{ top.aide.l3 }}"></i><i style="background-position: {{ top.aide.l4 }}"></i></span></span></sc-if>
+              <img class="front" alt="" src="/tower-roof-front.png">
+              <button class="open-room" aria-label="Boardroom" tabindex="-1" on:click="{{ top.go }}"></button>
+              <sc-if value="{{ top.aide }}"><button class="place aide" style="--dot:{{ top.aide.dot }};--ink-st:{{ top.aide.ink }}" on:click="{{ top.aide.go }}" aria-label="{{ top.aide.name }} · {{ top.aide.status }}"><span class="tag"><span class="dot"></span><span class="emp">{{ top.aide.name }}</span><b>{{ top.aide.status }}</b></span></button></sc-if>
+              <button class="sign" on:click="{{ top.go }}" title="{{ top.board }} · {{ top.phase }}">
+                <span class="signline"><span class="number">RF</span><strong>Boardroom</strong><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>
+                <span class="desc ellipsis">{{ top.text }}</span>
+              </button>
+            </section>
+            <sc-for list="{{ floors }}" as="f">
+              <section class="level floor" data-off="{{ f.off }}" aria-label="{{ f.name }}" data-on="{{ f.on }}" style="--monitor:{{ f.monitor }};--mobile-monitor:{{ f.mobileMonitor }}">
+                <div class="scene" style="--wide:url(/tower-{{ f.art }}.jpg);--narrow:url(/tower-{{ f.art }}-m.jpg)"></div>
+                <button class="open-room" tabindex="-1" aria-label="{{ f.name }}" on:click="{{ f.pick }}"></button>
+                <div class="front" style="--wide:url(/tower-{{ f.art }}-front.png);--narrow:url(/tower-{{ f.art }}-m-front.png)"></div>
+                <button class="sign" on:click="{{ f.pick }}" aria-pressed="{{ f.on }}" title="{{ f.detail }}">
+                  <span class="signline"><span class="number">{{ f.floor }}</span><strong class="ellipsis">{{ f.name }}</strong><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>
+                  <span class="desc ellipsis">{{ f.desc }}</span>
+                  <span class="signnote"><sc-if value="{{ f.stopped }}"><span class="stopped">{{ f.stopped }}</span></sc-if><sc-if value="{{ f.wait }}"><span class="waiting">{{ f.wait }}</span></sc-if><sc-if value="{{ f.more }}"><span class="extra">{{ f.more }}</span></sc-if></span>
+                </button>
+                <sc-for list="{{ f.bots }}" as="s">
+                  <span class="actor {{ s.kind }}" style="--x:{{ s.x }}"><span aria-hidden="true" class="bot"><i style="background-position: {{ s.l0 }}"></i><i style="background-position: {{ s.l1 }}"></i><i style="background-position: {{ s.l2 }}"></i><i style="background-position: {{ s.l3 }}"></i><i style="background-position: {{ s.l4 }}"></i></span></span>
+                  <button class="place {{ s.cls }}" style="--x:{{ s.x }};--tap:{{ s.tap }};--dot:{{ s.dot }};--ink-st:{{ s.ink }}" title="{{ s.detail }}" aria-label="{{ s.detail }}" on:click="{{ s.go }}">
+                    <span class="tag" data-hot="{{ s.hot }}"><span class="dot"></span><span class="emp ellipsis">{{ s.name }}</span><b>{{ s.status }}</b></span>
+                  </button>
+                </sc-for>
+              </section>
+            </sc-for>
+            <section class="level lobby" aria-label="Ground floor: HR">
+              <img class="scene" src="/tower-lobby.png" alt="">
+              <span class="actor concierge"><span aria-hidden="true" class="bot"><i style="background-position: {{ people.l0 }}"></i><i style="background-position: {{ people.l1 }}"></i><i style="background-position: {{ people.l2 }}"></i><i style="background-position: {{ people.l3 }}"></i><i style="background-position: {{ people.l4 }}"></i></span></span>
+              <img class="front" src="/tower-lobby-front.png" alt="">
+              <button class="open-room" tabindex="-1" aria-label="HR" on:click="{{ hr.go }}"></button>
+              <button class="sign" data-level="{{ hr.level }}" on:click="{{ hr.go }}">
+                <span class="signline"><span class="number">G</span><strong>HR</strong><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>
+                <span class="desc ellipsis">{{ hr.state }}</span>
+              </button>
+              <sc-if value="{{ hr.hasChips }}"><button class="quota-strip" on:click="{{ hr.go }}">
+                <sc-for list="{{ hr.chips }}" as="q"><span class="chip" data-level="{{ q.st }}"><b class="ellipsis">{{ q.label }}</b><small class="ellipsis">{{ q.short }}</small></span></sc-for><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+              </button></sc-if>
+            </section>
+          </div>
+        </div>
+      </sc-if>
+      <sc-if value="{{ vAll }}">
+        <div class="content stack">
+          <h2>All work</h2>
+          <div class="board">
+            <sc-for list="{{ cols }}" as="c">
+              <section class="column stack" aria-label="{{ c.title }}">
+                <h3 class="row split">{{ c.title }} <span>{{ c.count }}</span></h3>
+                <sc-for list="{{ c.items }}" as="w">
+                  <a class="card stack" href="{{ w.href }}">
+                    <div class="row split"><b>{{ w.dept }}</b><b style="color:{{ w.ink }}">{{ w.status }}</b></div>
+                    <b>{{ w.t }}</b><small>{{ w.sub }}</small>
+                    <sc-if value="{{ w.err }}"><div class="notice">{{ w.err }}</div></sc-if>
+                  </a>
+                </sc-for>
+                <sc-if value="{{ c.empty }}"><p class="muted">Nothing right now</p></sc-if>
+              </section>
+            </sc-for>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ vHr }}">
+        <div class="stack hr-hero">
+          <img alt="" class="scene" src="/tower-hr.jpg">
+          <span class="actor"><span aria-hidden="true" class="bot"><i style="background-position: {{ people.l0 }}"></i><i style="background-position: {{ people.l1 }}"></i><i style="background-position: {{ people.l2 }}"></i><i style="background-position: {{ people.l3 }}"></i><i style="background-position: {{ people.l4 }}"></i></span></span>
+          <img alt="" class="front" src="/tower-hr-front.png">
+          <button class="plain" on:click="{{ backTower }}"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m6-6-6 6 6 6"/></svg>Back to building</button>
+          <h2>HR</h2>
+          <div class="count">AI accounts: {{ hr.count }}<sc-if value="{{ hr.full }}"><b>  · {{ hr.full }} used up</b></sc-if></div>
+        </div>
+        <div class="content stack">
+          <div class="tabs" role="group" aria-label="HR"><button on:click="{{ hr.toQuota }}" aria-pressed="{{ hr.isQuota }}">AI usage</button><button on:click="{{ hr.toAi }}" aria-pressed="{{ hr.isAi }}">Manage AI</button></div>
+          <sc-if value="{{ hr.isAi }}">
+            <section class="stack">
+              <div><h2>Connected</h2><p class="muted">When one is off, nobody in the building can choose it. It is not uninstalled or signed out. The building cannot see whether you are signed in; if you are not, you will be told when you assign work.</p></div>
+              <div class="card ais">
+                <sc-for list="{{ hr.linked }}" as="q">
+                  <div class="ai" data-off="{{ q.dim }}">
+                    <div class="who"><b>{{ q.label }}</b><small>{{ q.kind }} · {{ q.users }}</small></div>
+                    <button class="switch" role="switch" aria-checked="{{ q.on }}" aria-label="{{ q.label }}" on:click="{{ q.flip }}"><span>{{ q.word }}</span><i aria-hidden="true"></i></button>
+                    <sc-if value="{{ q.warn }}"><p class="notice">{{ q.warn }}</p></sc-if>
+                    <sc-if value="{{ q.stop }}"><div class="notice" role="alert">{{ q.stopText }}<div class="row"><sc-for list="{{ q.stop }}" as="u"><sc-if value="{{ u.href }}"><a class="btn" href="{{ u.href }}">{{ u.text }}</a></sc-if><sc-if value="{{ u.go }}"><button on:click="{{ u.go }}">{{ u.text }}</button></sc-if></sc-for></div></div></sc-if>
+                    <sc-if value="{{ q.how }}"><div class="how"><sc-if value="{{ q.how.url }}"><a href="{{ q.how.url }}" target="_blank" rel="noreferrer">Official install page<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></svg></a></sc-if><sc-if value="{{ q.how.hasLogin }}"><div>Sign in: in a terminal, run</div><div class="cmd"><code>{{ q.how.login }}</code><button class="plain" on:click="{{ q.how.copy }}" aria-label="Copy {{ q.how.login }}">{{ q.how.copyWord }}</button></div><sc-if value="{{ q.how.then }}"><div>{{ q.how.then }}</div></sc-if></sc-if><sc-if value="{{ q.how.tip }}"><div>{{ q.how.tip }}</div></sc-if></div></sc-if>
+                  </div>
+                </sc-for>
+              </div>
+            </section>
+            <section class="stack">
+              <div class="row split"><h2>Can be added</h2><div class="row"><span role="status" class="muted">{{ hr.found }}</span><button class="btn" aria-disabled="{{ hr.finding }}" on:click="{{ hr.find }}">Installed, look again</button></div></div>
+              <p class="muted">You install and sign in yourself. The building never touches your passwords or keys.</p>
+              <div class="adds"><sc-for list="{{ hr.more }}" as="m"><div class="card stack"><div><h3>{{ m.label }}</h3><small class="muted">{{ m.good }}</small></div><div class="how"><sc-if value="{{ m.url }}"><a href="{{ m.url }}" target="_blank" rel="noreferrer">Official install page<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></svg></a></sc-if><sc-if value="{{ m.hasLogin }}"><div>Sign in: in a terminal, run</div><div class="cmd"><code>{{ m.login }}</code><button class="plain" on:click="{{ m.copy }}" aria-label="Copy {{ m.login }}">{{ m.copyWord }}</button></div><sc-if value="{{ m.then }}"><div>{{ m.then }}</div></sc-if></sc-if><sc-if value="{{ m.tip }}"><div>{{ m.tip }}</div></sc-if></div></div></sc-for></div>
+              <sc-if value="{{ hr.noMore }}"><p class="card">Everything it recognises is already installed.</p></sc-if>
+              <p class="muted">To use an ACP agent that is not listed, add it to app/my-ai.json; the guide has an example. It cannot be added on this page, so that other programs cannot use the page to run commands on your computer.</p>
+            </section>
+          </sc-if>
+          <sc-if value="{{ hr.isQuota }}">
+          <div class="row split">
+            <h2>AI quota for the whole building</h2>
+            <div class="row"><span role="status" class="muted">{{ hr.when }}</span>
+              <button class="btn" aria-disabled="{{ hr.busy }}" on:click="{{ hr.again }}"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 1-2-5l2 2M20 2v6h-6"/></svg>Check again</button></div>
+          </div>
+          <sc-if value="{{ hr.empty }}"><p class="card">No account data yet.</p></sc-if>
+          <sc-for list="{{ hr.cards }}" as="q">
+            <section class="account card" data-level="{{ q.st }}" aria-label="{{ q.label }}">
+              <div class="identity stack">
+                <h3>{{ q.label }}</h3>
+                <span class="badge" style="background:{{ q.bg }};color:{{ q.ink }}">{{ q.word }}</span>
+                <sc-if value="{{ q.uses }}"><small>Calls today: {{ q.uses }}</small></sc-if>
+              </div>
+              <div class="stack">
+                <sc-for list="{{ q.rows }}" as="r">
+                  <div class="stack limit">
+                    <div class="row split"><b>{{ r.name }}</b><sc-if value="{{ r.active }}"><strong style="color:{{ r.ink }}">{{ r.used }}% used</strong></sc-if></div>
+                    <sc-if value="{{ r.active }}"><div aria-hidden="true" class="meter"><span style="width:{{ r.used }}%;background:{{ r.bar }}"></span></div></sc-if>
+                    <sc-if value="{{ r.reset }}"><small class="row"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2"/></svg>{{ r.reset }}</small></sc-if>
+                  </div>
+                </sc-for>
+                <sc-if value="{{ q.note }}"><p class="muted">{{ q.note }}</p></sc-if>
+                <sc-if value="{{ q.warn }}"><p class="notice">{{ q.warn }}</p></sc-if>
+              </div>
+              <div class="people stack"><b class="muted">Used by</b>
+                <sc-if value="{{ q.unused }}">Nobody yet</sc-if>
+                <sc-for list="{{ q.groups }}" as="g">
+                  <div class="row"><span>{{ g.dept }}</span>
+                    <sc-for list="{{ g.staff }}" as="p"><b class="mate"><sc-if value="{{ p.l0 }}"><span aria-hidden="true" class="bot"><i style="background-position: {{ p.l0 }}"></i><i style="background-position: {{ p.l1 }}"></i><i style="background-position: {{ p.l2 }}"></i><i style="background-position: {{ p.l3 }}"></i><i style="background-position: {{ p.l4 }}"></i></span></sc-if>{{ p.name }}</b></sc-for>
+                  </div>
+                </sc-for>
+              </div>
+            </section>
+          </sc-for>
+          </sc-if>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ vMeet }}">
+        <div class="stack content">
+          <div class="meeting stack">
+            <b style="color:var(--pine)">{{ top.phase }}</b>
+            <h2>{{ top.board }}</h2>
+            <sc-if value="{{ idle }}"><p>Managers come up to report, respond to each other, and settle who follows up on what. Nothing is handed out until you agree.</p></sc-if>
+            <sc-if value="{{ openRec }}"><button class="soft" on:click="{{ openRec }}">See minutes <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></sc-if>
+            <sc-if value="{{ attending }}"><p class="muted">Attending: {{ attending }}</p></sc-if>
+            <sc-for list="{{ lead }}" as="r">
+              <section class="stack">
+                <h3>{{ r.title }}</h3>
+                <div class="reports">
+                  <sc-for list="{{ r.items }}" as="a">
+                    <div class="stack card" style="background:{{ a.bg }};color:{{ a.ink }}">
+                      <div class="row"><sc-if value="{{ a.l0 }}"><span aria-hidden="true" class="bot"><i style="background-position: {{ a.l0 }}"></i><i style="background-position: {{ a.l1 }}"></i><i style="background-position: {{ a.l2 }}"></i><i style="background-position: {{ a.l3 }}"></i><i style="background-position: {{ a.l4 }}"></i></span></sc-if><b>{{ a.name }}</b></div>
+                      <div class="memo">{{ a.text }}</div>
+                    </div>
+                  </sc-for>
+                </div>
+              </section>
+            </sc-for>
+            <sc-if value="{{ hasTodo }}">
+              <h3>Follow-ups by department</h3>
+              <sc-for list="{{ todo }}" as="a">
+                <div class="stack card" style="border-color:var(--pine)"><b>{{ a.name }}</b><div class="memo">{{ a.text }}</div></div>
+              </sc-for>
+            </sc-if>
+            <sc-for list="{{ rounds }}" as="r">
+              <section class="stack">
+                <h3>{{ r.title }}</h3>
+                <div class="reports">
+                  <sc-for list="{{ r.items }}" as="a">
+                    <div class="stack card" style="background:{{ a.bg }};color:{{ a.ink }}">
+                      <div class="row"><sc-if value="{{ a.l0 }}"><span aria-hidden="true" class="bot"><i style="background-position: {{ a.l0 }}"></i><i style="background-position: {{ a.l1 }}"></i><i style="background-position: {{ a.l2 }}"></i><i style="background-position: {{ a.l3 }}"></i><i style="background-position: {{ a.l4 }}"></i></span></sc-if><b>{{ a.name }}</b></div>
+                      <div class="memo">{{ a.text }}</div>
+                    </div>
+                  </sc-for>
+                </div>
+              </section>
+            </sc-for>
+          </div>
+        </div>
+      </sc-if>
+      <sc-if value="{{ vBook }}">
+        <div class="content stack">
+          <sc-if value="{{ book.isList }}">
+            <h2>Minutes</h2>
+            <sc-if value="{{ book.none }}"><p class="card">No meetings yet. After each one, the topic, what was said, the summary and follow-ups are saved here automatically.</p></sc-if>
+            <sc-if value="{{ book.places }}"><div class="row choices" role="group" aria-label="Where it was held"><sc-for list="{{ book.places }}" as="p"><button on:click="{{ p.go }}" aria-pressed="{{ p.on }}">{{ p.label }}</button></sc-for></div></sc-if>
+            <div class="stack rows">
+              <sc-for list="{{ book.rows }}" as="r"><button class="card line" on:click="{{ r.go }}"><span class="stack"><b>{{ r.title }}</b><small>{{ r.sub }}</small></span><span class="stack end"><b style="color:{{ r.ink }}">{{ r.word }}</b><sc-if value="{{ r.left }}"><small>{{ r.left }}</small></sc-if></span><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></sc-for>
+            </div>
+          </sc-if>
+          <sc-if value="{{ book.isOne }}">
+            <div class="row split"><button class="plain" on:click="{{ book.back }}"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m6-6-6 6 6 6"/></svg>All minutes</button><sc-if value="{{ book.one }}"><a class="btn" href="{{ book.one.href }}" download=""><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg>Download</a></sc-if></div>
+            <sc-if value="{{ book.err }}"><div class="notice" role="alert">{{ book.err }}</div></sc-if>
+            <sc-if value="{{ book.loading }}"><p class="muted">Getting the minutes…</p></sc-if>
+            <sc-if value="{{ book.one }}">
+              <article class="meeting stack">
+                <div class="stack tight"><b style="color:{{ book.one.ink }}">{{ book.one.word }}</b><h2>{{ book.one.title }}</h2><p class="muted">{{ book.one.place }} · {{ book.one.when }}</p><p class="muted">Attending: {{ book.one.who }}</p></div>
+                <sc-if value="{{ book.one.sum }}"><section class="stack"><h3>Summary</h3><div class="memo card gold">{{ book.one.sum }}</div></section></sc-if>
+                <sc-if value="{{ book.one.noSum }}"><p class="muted">No summary this time. What was said is below.</p></sc-if>
+                <sc-if value="{{ book.one.hasFollow }}"><section class="stack"><h3>Follow-ups</h3>
+                  <sc-for list="{{ book.one.follow }}" as="f"><div class="card stack"><div class="row split"><b>{{ f.name }}</b><b style="color:{{ f.ink }}">{{ f.word }}</b></div><div class="memo">{{ f.text }}</div>
+                    <sc-for list="{{ f.tasks }}" as="t"><small class="row split"><span>{{ t.id }} {{ t.t }}</span><b style="color:{{ t.ink }}">{{ t.by }} · {{ t.word }}</b></small></sc-for>
+                    <sc-if value="{{ f.said }}"><div class="memo quote">{{ f.said }}</div></sc-if></div></sc-for>
+                </section></sc-if>
+                <sc-for list="{{ book.one.rounds }}" as="r"><section class="stack"><h3>{{ r.title }}</h3><div class="reports">
+                  <sc-for list="{{ r.items }}" as="a"><div class="card stack said"><div class="row"><sc-if value="{{ a.l0 }}"><span aria-hidden="true" class="bot"><i style="background-position: {{ a.l0 }}"></i><i style="background-position: {{ a.l1 }}"></i><i style="background-position: {{ a.l2 }}"></i><i style="background-position: {{ a.l3 }}"></i><i style="background-position: {{ a.l4 }}"></i></span></sc-if><b>{{ a.name }}</b></div><div class="memo">{{ a.text }}</div></div></sc-for>
+                </div></section></sc-for>
+              </article>
+            </sc-if>
+          </sc-if>
+        </div>
+      </sc-if>
+    </main>
+    <button class="dock" on:click="{{ expand }}" aria-controls="panel" aria-expanded="{{ sheet }}">
+      <span aria-hidden="true" class="bot"><i style="background-position: {{ cur.l0 }}"></i><i style="background-position: {{ cur.l1 }}"></i><i style="background-position: {{ cur.l2 }}"></i><i style="background-position: {{ cur.l3 }}"></i><i style="background-position: {{ cur.l4 }}"></i></span><span class="ellipsis">{{ cur.name }}</span><span class="primary"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4h-7l-5 4zM8 10h.1m4 0h.1m4 0h.1"/></svg>{{ dockText }}<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></span>
+    </button>
+    <div class="shade" on:click="{{ hide }}" aria-hidden="true"></div>
+    <aside class="side" id="panel" ref="{{ panelRef }}" aria-label="{{ cur.name }}" tabindex="-1">
+      <div class="panelhead">
+        <span aria-hidden="true" class="bot"><i style="background-position: {{ cur.l0 }}"></i><i style="background-position: {{ cur.l1 }}"></i><i style="background-position: {{ cur.l2 }}"></i><i style="background-position: {{ cur.l3 }}"></i><i style="background-position: {{ cur.l4 }}"></i></span>
+        <div class="heading"><h2>{{ cur.name }}</h2><div class="muted">{{ cur.role }}</div></div>
+        <sc-if value="{{ isDept }}"><div class="tools"><a class="soft btn" href="{{ cur.href }}">Open office <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></svg></a><button class="btn" on:click="{{ edit }}">Settings</button></div></sc-if>
+        <sc-if value="{{ isSec }}"><sc-if value="{{ sec.canChange }}"><button class="btn" on:click="{{ sec.change }}">Change AI</button></sc-if></sc-if>
+        <button class="dismiss soft" aria-label="Close panel" on:click="{{ hide }}"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+      </div>
+      <sc-if value="{{ isForm }}">
+        <sc-if value="{{ f.finds }}">
+          <div class="inset stack">
+            <h2>Import a project in progress</h2>
+            <p class="muted">These are folders the AI agents on this computer worked in over the last 90 days. Only the location and time are read, never your conversations.</p>
+            <sc-if value="{{ f.finds.err }}"><div class="notice" role="alert">{{ f.finds.err }}</div></sc-if>
+            <sc-if value="{{ f.finds.busy }}"><p class="card" role="status">Looking…</p></sc-if>
+            <sc-if value="{{ f.finds.none }}"><p class="card">None found. You can go back and type the project folder yourself.</p></sc-if>
+            <sc-for list="{{ f.finds.list }}" as="p"><button class="btn line find" on:click="{{ p.pick }}" aria-disabled="{{ p.off }}"><span class="stack"><b>{{ p.name }}</b><small class="where">{{ p.short }}</small><small>{{ p.by }}</small><sc-if value="{{ p.why }}"><small><b>{{ p.why }}</b></small></sc-if></span><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></sc-for>
+            <div class="row"><button class="soft" on:click="{{ f.finds.again }}">Look again</button><button class="btn" on:click="{{ f.finds.back }}">Back</button></div>
+          </div>
+        </sc-if>
+        <sc-if value="{{ f.plain }}"><div class="inset stack">
+          <sc-if value="{{ f.canFind }}"><button class="btn line" on:click="{{ f.find }}"><span class="stack"><b>Import a project in progress</b><small>Take over from Claude Code, Codex, Cursor, Antigravity or Grok CLI</small></span><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></sc-if>
+          <sc-if value="{{ f.from }}"><div class="card stack taken"><div><b>Import: {{ f.from.name }}</b><div class="muted where">{{ f.from.short }}</div><div class="muted">{{ f.from.by }}</div></div>
+            <sc-if value="{{ f.from.loose }}"><button class="btn tick" role="switch" aria-checked="{{ f.from.bring }}" on:click="{{ f.from.flip }}"><i aria-hidden="true"></i><span>Bring {{ f.from.loose }} too</span></button><p class="muted">Files that look like passwords or keys are left out.</p></sc-if>
+            <p class="muted">The department works on its own copy and your original is not touched. Earlier conversations are not brought over.</p>
+            <button class="plain" on:click="{{ f.from.undo }}">Choose another project</button></div></sc-if>
+          <sc-if value="{{ f.samples }}">
+            <div class="row" role="group" aria-label="Examples"><b>Examples</b>
+              <sc-for list="{{ f.samples }}" as="x"><button class="soft" on:click="{{ x.pick }}">{{ x.name }}</button></sc-for>
+            </div>
+          </sc-if>
+          <label>Department name<input id="d-name" maxlength="12" type="text" value="{{ f.name }}" on:input="{{ f.setName }}" placeholder="For example: Marketing"></label>
+          <label>What it does<textarea id="d-duty" maxlength="200" rows="2" value="{{ f.duty }}" on:input="{{ f.setDuty }}" placeholder="For example: campaigns, copy, social media"></textarea></label>
+          <label>Department rules (optional)<textarea id="d-rules" rows="3" value="{{ f.rules }}" on:input="{{ f.setRules }}" placeholder="For example: all copy in British English"></textarea></label>
+          <sc-if value="{{ f.linked }}"><div class="soft inset"><b>Linked project</b><p>{{ f.linked }}</p></div></sc-if>
+          <sc-if value="{{ f.canLink }}">
+            <label>Link a project on your computer (optional)<input id="d-proj" type="text" value="{{ f.project }}" on:input="{{ f.setProject }}" placeholder="~/projects/my-shop" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+            <p class="muted">It must be a git project. The department works on its own copy and your original is not touched. Uncommitted changes are not copied.</p>
+          </sc-if>
+          <sc-if value="{{ f.err }}"><div class="notice" role="alert">{{ f.err }}</div></sc-if>
+          <sc-if value="{{ f.canClose }}"><button class="plain" style="color:var(--red)" on:click="{{ f.ask }}">Close this department</button></sc-if>
+          <sc-if value="{{ f.confirm }}">
+            <div class="notice stack"><p>Close “{{ f.original }}”? Its files and conversations stay on your computer, but it will no longer appear in the building.</p>
+              <div class="row"><button class="btn" on:click="{{ f.keep }}">Keep it</button><button class="urgent" aria-disabled="{{ f.busy }}" on:click="{{ f.close }}">Close it</button></div>
+            </div>
+          </sc-if>
+          <div class="row form-actions">
+            <button class="primary" on:click="{{ f.save }}" aria-disabled="{{ f.busy }}">{{ f.saveLabel }}</button>
+            <sc-if value="{{ f.canCancel }}"><button class="btn" on:click="{{ f.cancel }}">Cancel</button></sc-if>
+          </div>
+        </div></sc-if>
+      </sc-if>
+      <sc-if value="{{ isHr }}">
+        <div class="directory inset stack"><h2>Staff list</h2>
+          <sc-for list="{{ hr.depts }}" as="g">
+            <section>
+              <h3><sc-if value="{{ g.href }}"><a href="{{ g.href }}">{{ g.name }} <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></svg></a></sc-if></h3>
+              <sc-for list="{{ g.people }}" as="s">
+                <div class="person"><span aria-hidden="true" class="bot"><i style="background-position: {{ s.l0 }}"></i><i style="background-position: {{ s.l1 }}"></i><i style="background-position: {{ s.l2 }}"></i><i style="background-position: {{ s.l3 }}"></i><i style="background-position: {{ s.l4 }}"></i></span><b>{{ s.name }}</b><span class="job">{{ s.ai }}</span><b style="color:{{ s.ink }}">{{ s.status }}</b></div>
+              </sc-for>
+              <sc-if value="{{ g.missing }}"><small>No staff data yet</small></sc-if>
+            </section>
+          </sc-for>
+          <sc-if value="{{ empty }}">No departments yet.</sc-if>
+        </div>
+      </sc-if>
+      <sc-if value="{{ isSec }}">
+        <sc-if value="{{ sec.down }}"><div class="notice row" role="alert">{{ sec.down }} <sc-if value="{{ sec.dead }}"><button on:click="{{ sec.again }}">Reopen</button></sc-if></div></sc-if>
+        <sc-if value="{{ sec.picking }}">
+          <div class="inset stack">
+            <h2>Which AI does the secretary use</h2>
+            <p class="muted">Say what you want done. It drafts the topic and which departments to ask, and a meeting only starts when you press the button. It sums up every meeting and chases follow-ups for you.</p>
+            <sc-for list="{{ sec.ais }}" as="a"><button class="btn line" on:click="{{ a.pick }}" aria-pressed="{{ a.on }}" aria-disabled="{{ a.off }}"><span class="stack"><b>{{ a.label }}</b><small>{{ a.good }}</small></span><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></sc-for>
+            <sc-if value="{{ sec.noAis }}"><p class="card">No usable AI was found on this computer. Install one, then press Look again.</p></sc-if>
+            <div class="row"><button class="soft" on:click="{{ sec.look }}">Look again</button><button class="soft" on:click="{{ sec.toHr }}">Add another AI</button><sc-if value="{{ sec.keep }}"><button class="btn" on:click="{{ sec.keep }}">Cancel</button></sc-if></div>
+          </div>
+        </sc-if>
+        <sc-if value="{{ sec.now }}"><button class="banner" data-hot="{{ sec.now.hot }}" on:click="{{ sec.now.go }}"><span>{{ sec.now.text }}</span><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></sc-if>
+        <sc-if value="{{ sec.hasLive }}">
+          <details class="roster live"><summary>{{ sec.liveText }} <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></summary>
+            <div class="stack">
+              <sc-for list="{{ sec.live }}" as="l"><section class="stack tight"><b>{{ l.title }}</b>
+                <sc-for list="{{ l.items }}" as="i"><div class="row split"><sc-if value="{{ i.href }}"><a href="{{ i.href }}">{{ i.name }}</a></sc-if><b style="color:{{ i.ink }}">{{ i.word }}</b></div></sc-for>
+                <sc-if value="{{ l.open }}"><button class="plain" on:click="{{ l.open }}">See minutes</button></sc-if></section></sc-for>
+            </div>
+          </details>
+        </sc-if>
+        <sc-if value="{{ sec.on }}">
+          <div class="messages stack" ref="{{ listRef }}" tabindex="0" aria-label="Messages">
+            <sc-if value="{{ sec.blank }}"><div class="stack hello"><p>Tell me what you want in one sentence. I will draft the topic and which departments to ask. A meeting only starts when you press the button.</p><sc-for list="{{ sec.ideas }}" as="i"><button class="soft" on:click="{{ i.go }}">{{ i.text }}</button></sc-for></div></sc-if>
+            <sc-for list="{{ sec.msgs }}" as="m">
+              <sc-if value="{{ m.isNote }}"><div class="note muted">{{ m.text }}</div></sc-if>
+              <sc-if value="{{ m.isMe }}"><div class="memo me">{{ m.text }}</div></sc-if>
+              <sc-if value="{{ m.isThem }}"><div class="them"><span aria-hidden="true" class="bot"><i style="background-position: {{ m.l0 }}"></i><i style="background-position: {{ m.l1 }}"></i><i style="background-position: {{ m.l2 }}"></i><i style="background-position: {{ m.l3 }}"></i><i style="background-position: {{ m.l4 }}"></i></span><div><b>{{ m.name }}</b><div class="memo">{{ m.text }}</div></div></div></sc-if>
+            </sc-for>
+            <sc-if value="{{ sec.thinking }}"><div role="status" class="thinking">{{ sec.thinking }}</div></sc-if>
+            <sc-if value="{{ sec.plan }}">
+              <section class="plan stack" aria-label="The secretary’s proposal">
+                <div class="stack tight"><small>{{ sec.plan.kind }}</small><strong>{{ sec.plan.title }}</strong></div>
+                <sc-for list="{{ sec.plan.items }}" as="i"><div class="stack tight"><b>{{ i.name }}</b><div class="memo">{{ i.text }}</div></div></sc-for>
+                <sc-if value="{{ sec.plan.lost }}"><p class="notice">{{ sec.plan.lost }}</p></sc-if>
+                <sc-if value="{{ sec.plan.any }}"><p class="muted">{{ sec.plan.cost }}</p></sc-if>
+                <div class="row actions"><button class="btn" on:click="{{ sec.plan.drop }}">No thanks</button><sc-if value="{{ sec.plan.any }}"><button class="primary" on:click="{{ sec.plan.go }}" aria-disabled="{{ sec.plan.busy }}">{{ sec.plan.label }}</button></sc-if></div>
+              </section>
+            </sc-if>
+          </div>
+        </sc-if>
+      </sc-if>
+      <sc-if value="{{ isMeet }}">
+        <div class="inset stack">
+          <sc-if value="{{ idle }}">
+            <button class="soft" on:click="{{ askSec }}">Let the secretary draft it <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+            <label>Topic<textarea id="topic" rows="3" value="{{ topic }}" on:input="{{ onTopic }}" placeholder="Progress reports from every department"></textarea></label>
+            <fieldset><legend>Departments attending</legend><div class="row choices">
+              <sc-for list="{{ guests }}" as="g"><button on:click="{{ g.go }}" aria-pressed="{{ g.on }}">{{ g.label }}</button></sc-for>
+            </div></fieldset>
+            <sc-if value="{{ noSec }}"><fieldset><legend>Who leads the summary</legend><div class="row choices">
+              <sc-for list="{{ hosts }}" as="g"><button on:click="{{ g.go }}" aria-pressed="{{ g.on }}">{{ g.label }}</button></sc-for>
+            </div></fieldset></sc-if>
+          </sc-if>
+          <sc-if value="{{ attending }}"><b>{{ top.phase }}</b></sc-if>
+          <button class="primary" on:click="{{ next }}" aria-disabled="{{ stepBusy }}">{{ stepLabel }}</button>
+          <p class="muted">{{ stepNote }}</p>
+          <sc-if value="{{ canEnd }}"><button class="btn" on:click="{{ end }}">{{ endLabel }}</button></sc-if>
+        </div>
+      </sc-if>
+      <sc-if value="{{ isDept }}">
+        <sc-if value="{{ hasStaff }}">
+          <details class="roster" ref="{{ rosterRef }}">
+            <summary>{{ rosterText }} <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></summary>
+            <sc-for list="{{ staff }}" as="s">
+              <div class="person">
+                <span aria-hidden="true" class="bot"><i style="background-position: {{ s.l0 }}"></i><i style="background-position: {{ s.l1 }}"></i><i style="background-position: {{ s.l2 }}"></i><i style="background-position: {{ s.l3 }}"></i><i style="background-position: {{ s.l4 }}"></i></span><b>{{ s.name }}</b><span class="job">{{ s.job }}</span>
+                <sc-if value="{{ s.hot }}"><button class="danger" on:click="{{ s.go }}">Needs you</button></sc-if>
+                <sc-if value="{{ s.normal }}"><b style="color:{{ s.ink }}">{{ s.status }}</b></sc-if>
+              </div>
+            </sc-for>
+            <sc-if value="{{ noStaff }}"><p class="muted">{{ noStaff }}</p></sc-if>
+          </details>
+        </sc-if>
+        <sc-if value="{{ project }}"><div class="project">{{ project }} <button class="plain" on:click="{{ folder }}">Open folder <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></svg></button></div></sc-if>
+        <sc-if value="{{ down }}"><div class="notice row" role="alert">{{ down }} <sc-if value="{{ dead }}"><button on:click="{{ again }}">Reopen</button></sc-if></div></sc-if>
+        <sc-if value="{{ needAi }}"><div class="notice row">The manager has no AI yet. Choose one, hire staff, then assign work.<a class="btn" href="{{ cur.href }}">Set it up</a></div></sc-if>
+        <div class="messages stack" ref="{{ listRef }}" tabindex="0" aria-label="Messages">
+          <sc-for list="{{ msgs }}" as="m">
+            <sc-if value="{{ m.isNote }}"><div class="note muted">{{ m.text }}<sc-if value="{{ m.see }}"> <a href="{{ m.see }}">See output</a></sc-if></div></sc-if>
+            <sc-if value="{{ m.isMe }}"><div class="memo me">{{ m.text }}</div></sc-if>
+            <sc-if value="{{ m.isThem }}"><div class="them"><span aria-hidden="true" class="bot"><i style="background-position: {{ m.l0 }}"></i><i style="background-position: {{ m.l1 }}"></i><i style="background-position: {{ m.l2 }}"></i><i style="background-position: {{ m.l3 }}"></i><i style="background-position: {{ m.l4 }}"></i></span><div><b>{{ m.name }}</b><div class="memo">{{ m.text }}</div></div></div></sc-if>
+          </sc-for>
+          <sc-if value="{{ thinking }}"><div role="status" class="thinking">{{ thinking }}</div></sc-if>
+        </div>
+        <sc-if value="{{ approval }}">
+          <section class="approval stack" tabindex="-1" aria-label="Needs you">
+            <div class="identity"><span aria-hidden="true" class="bot"><i style="background-position: {{ approval.l0 }}"></i><i style="background-position: {{ approval.l1 }}"></i><i style="background-position: {{ approval.l2 }}"></i><i style="background-position: {{ approval.l3 }}"></i><i style="background-position: {{ approval.l4 }}"></i></span><strong>{{ approval.name }}</strong><span class="badge">Needs you</span>
+              <sc-if value="{{ approval.next }}"><button class="soft change" aria-label="Next request" on:click="{{ approval.next }}">{{ approval.position }} <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></sc-if>
+            </div>
+            <sc-if value="{{ approval.task }}"><b>{{ approval.task }}</b></sc-if>
+            <sc-if value="{{ approval.ask }}">
+              <div class="request" tabindex="0" role="region" aria-label="Full text of the request" on:scroll="{{ review }}">{{ approval.ask }}</div>
+              <p class="review" role="status"></p>
+              <div class="row actions">
+                <button class="danger" on:click="{{ approval.deny }}" aria-disabled="{{ approval.busy }}">Deny</button>
+                <button class="primary allow" on:click="{{ approval.allow }}" aria-disabled="{{ approval.busy }}"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12l6 6L20 6"/></svg>Allow once</button>
+              </div>
+            </sc-if>
+            <sc-if value="{{ approval.missing }}">The full request has not arrived yet. Open the office to see it.</sc-if>
+          </section>
+        </sc-if>
+      </sc-if>
+      <sc-if value="{{ canSay }}">
+        <div class="compose">
+          <label class="sr-only" for="say">{{ hint }}</label>
+          <textarea id="say" rows="2" value="{{ draft }}" on:input="{{ onDraft }}" on:keydown="{{ onKey }}" placeholder="{{ hint }}"></textarea>
+          <button class="primary" on:click="{{ send }}">{{ sendLabel }} <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button>
+        </div>
+      </sc-if>
+    </aside>
+  </div>
+</div>
+</template>
+<script type="module" src="/building.js"></script>
+</body>
+</html>

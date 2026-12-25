@@ -1,0 +1,50 @@
+{
+  "gm": {
+    "tool": "claude",
+    "readonly": true
+  },
+  "ai": {
+    "codex": {
+      "label": "Codex",
+      "tool": "codex"
+    },
+    "claude": {
+      "label": "Claude",
+      "tool": "claude"
+    }
+  },
+  "staff": {
+    "e1": {
+      "name": "Ada",
+      "role": "Write code, fix bugs, test",
+      "ai": "codex",
+      "c": "teal",
+      "h": "square",
+      "top": "phones",
+      "eye": "dot",
+      "tie": "none"
+    },
+    "e2": {
+      "name": "Bea",
+      "role": "Write reports, design screens, review",
+      "ai": "claude",
+      "c": "pink",
+      "h": "round",
+      "top": "bow",
+      "eye": "smile",
+      "tie": "none"
+    },
+    "e3": {
+      "name": "Cody",
+      "role": "Backup, write code in parallel",
+      "ai": "codex",
+      "c": "grey",
+      "h": "soft",
+      "top": "cap",
+      "eye": "line",
+      "tie": "scarf"
+    }
+  },
+  "maxWorkers": 3,
+  "maxAuto": 6
+}
